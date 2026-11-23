@@ -153,3 +153,24 @@ def annotate_deck(result: Result, out_path: str | Path) -> None:
 
 def write_links(result: Result, path: str | Path) -> None:
     Path(path).write_text(json.dumps(result.links(result.previous_links), indent=2, sort_keys=True))
+
+
+def check_and_write(deck: str | Path, model: str | None = None, out: str | Path | None = None,
+                    links: str | None = None, *, ocr: bool = True, write_files: bool = True):
+    """Run a check and write the standard outputs. Shared by the CLI and the MCP server."""
+    from .core import check
+    deck = Path(deck)
+    out = Path(out) if out else deck.with_name(deck.stem + "-tickmark")
+    links = links or (str(out / "links.json") if (out / "links.json").exists() else None)
+    res = check(str(deck), model, links, ocr=ocr)
+    files: dict[str, str] = {}
+    if write_files:
+        out.mkdir(parents=True, exist_ok=True)
+        files = {"marked_deck": str(out / f"{deck.stem}.tickmark.pptx"),
+                 "exceptions": str(out / "exceptions.xlsx")}
+        annotate_deck(res, files["marked_deck"])
+        write_excel(res, files["exceptions"])
+        if res.model is not None:
+            files["links"] = str(out / "links.json")
+            write_links(res, files["links"])
+    return res, files

@@ -1,6 +1,6 @@
 [project]
 name = "tickmark"
-version = "0.2.0"
+version = "0.3.0"
 description = "Tie every number in a PowerPoint deck back to its Excel model. Free, offline, no API key."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -13,10 +13,14 @@ dependencies = [
 
 [project.scripts]
 tickmark = "tickmark.cli:main"
+tickmark-mcp = "tickmark.mcp_server:main"
 
 [project.optional-dependencies]
 ocr = [
     "ocrmac>=1.0 ; sys_platform == 'darwin'",
+]
+mcp = [
+    "mcp>=2.0",
 ]
 
 [build-system]

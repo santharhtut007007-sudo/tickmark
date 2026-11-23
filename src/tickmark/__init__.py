@@ -1,6 +1,6 @@
 """tickmark: tie every number in a PowerPoint deck back to its Excel model."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from .core import Result, check  # noqa: E402
 

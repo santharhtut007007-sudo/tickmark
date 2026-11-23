@@ -4,6 +4,7 @@
     tickmark rebuild deck.pptx --model model.xlsx          screenshots of tables -> linked native tables
     tickmark restyle deck.pptx                             messy pasted tables -> house style
     tickmark table   model.xlsx "Sheet!A4:G15" --deck deck.pptx   Excel range -> clean linked table
+    tickmark refresh deck.pptx --model model.xlsx [--apply]   push model changes into the deck
     tickmark styles                                        list / show house styles
 
 `check` exits 1 when anything critical is found, so it can gate a send in CI.
@@ -19,7 +20,7 @@ from pathlib import Path
 
 from . import __version__
 from .core import check
-from .report import annotate_deck, summary_text, write_excel, write_links
+from .report import check_and_write, summary_text
 
 
 def _slides(s: str | None) -> set[int] | None:
@@ -88,6 +89,14 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--style", "-s")
     t.add_argument("--json", action="store_true")
 
+    rf = sub.add_parser("refresh", help="push model changes into the deck (shows the plan; --apply writes)")
+    rf.add_argument("deck")
+    rf.add_argument("--model", "-m", required=True)
+    rf.add_argument("--links", help="links.json from an earlier check (default: <deck>-tickmark/links.json)")
+    rf.add_argument("--out", "-o", help="output .pptx (default: <deck>.refreshed.pptx)")
+    rf.add_argument("--apply", action="store_true", help="write the refreshed deck (default: just show the plan)")
+    rf.add_argument("--json", action="store_true")
+
     st = sub.add_parser("styles", help="list house style presets, or print one as JSON to customise")
     st.add_argument("name", nargs="?")
 
@@ -113,21 +122,7 @@ def main(argv: list[str] | None = None) -> int:
         deck = Path(a.deck)
         if not need(a.deck, "deck") or not need(a.model, "model"):
             return 2
-        out = Path(a.out) if a.out else deck.with_name(deck.stem + "-tickmark")
-        links = a.links or (str(out / "links.json") if (out / "links.json").exists() else None)
-        res = check(str(deck), a.model, links, ocr=not a.no_ocr)
-        files = {}
-        if not a.no_files:
-            out.mkdir(parents=True, exist_ok=True)
-            files = {"marked_deck": str(out / f"{deck.stem}.tickmark.pptx"),
-                     "exceptions": str(out / "exceptions.xlsx"),
-                     "links": str(out / "links.json")}
-            annotate_deck(res, files["marked_deck"])
-            write_excel(res, files["exceptions"])
-            if res.model is not None:
-                write_links(res, files["links"])
-            else:
-                files.pop("links")
+        res, files = check_and_write(deck, a.model, a.out, a.links, ocr=not a.no_ocr, write_files=not a.no_files)
         if a.json:
             d = res.to_dict()
             d["files"] = files
@@ -137,6 +132,41 @@ def main(argv: list[str] | None = None) -> int:
             if files:
                 print("\n  files: " + "\n         ".join(files.values()))
         return 1 if res.counts()["critical"] else 0
+
+    if a.cmd == "refresh":
+        if not need(a.deck, "deck") or not need(a.model, "model"):
+            return 2
+        from .refresh import apply_refresh, plan_refresh
+        from .report import write_links as _wl
+        deck = Path(a.deck)
+        links = a.links or str(deck.with_name(deck.stem + "-tickmark") / "links.json")
+        plan = plan_refresh(str(deck), a.model, links if Path(links).exists() else None)
+        out = _out(deck, a.out, "refreshed")
+        written = 0
+        if a.apply and plan.changes:
+            written = apply_refresh(str(deck), plan, str(out))
+            res2 = check(str(out), a.model)
+            _wl(res2, out.with_suffix(".links.json"))
+        if a.json:
+            d = plan.to_dict()
+            d.update(applied=bool(a.apply), written=written, output=str(out) if a.apply and plan.changes else None)
+            print(json.dumps(d, indent=2))
+            return 0
+        if not plan.changes and not plan.skipped:
+            print("tickmark refresh: deck already matches the model - nothing to change")
+            return 0
+        print(f"tickmark refresh  {deck.name}  <-  {Path(a.model).name}" + ("" if Path(links).exists() else "   (no links.json: matching by label/period)"))
+        for c in plan.changes:
+            print(f"  slide {c.fact.slide:>2}  {c.old:>12} -> {c.new:<12} {c.cell.ref:<14} ({c.via})  {c.fact.context[:60]}")
+        for sk in plan.skipped:
+            print(f"  slide {sk['slide']:>2}  {sk['shown']:>12}    SKIPPED: {sk['reason']}")
+        if a.apply:
+            print(f"\n  wrote {out} ({written}/{len(plan.changes)} changes applied)")
+            if written < len(plan.changes):
+                print("  some changes could not be placed (text split oddly) - check the listed slides")
+        else:
+            print(f"\n  {len(plan.changes)} change(s) planned. Re-run with --apply to write {out.name}")
+        return 0
 
     from .actions import insert_range, merge_links, rebuild_pictures, restyle_tables
     from .tables import Style

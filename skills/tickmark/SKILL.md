@@ -19,7 +19,9 @@ comparing; your job is to run it, read the result, and explain it clearly.
 
 ## 2. Run it
 
-Use the bundled wrapper (it finds an installed `tickmark`, the plugin's own
+If the `tickmark` MCP tools are available (`check_deck`, `refresh_deck`,
+`rebuild_screenshots`, `restyle_tables`, `insert_excel_range`), call them
+directly with absolute paths; they return the same JSON. Otherwise use the bundled wrapper (it finds an installed `tickmark`, the plugin's own
 copy, or runs it from GitHub with `uvx`):
 
 ```bash
@@ -64,7 +66,23 @@ See `references/statuses.md` for what each status and diagnosis means.
   automatically on the next run in the same output folder.
 - **Fixing numbers**: edit a copy of the deck, never the original, change only the
   values (keep formatting), then re-run `check` to prove the fixes tie.
-- Re-run after any model change to find stale numbers.
+- **The model changed**: use refresh (below) rather than editing numbers by hand.
+
+## 4b. Refreshing the deck after the model changes
+
+```bash
+bash <this-skill-dir>/scripts/tickmark.sh refresh deck.pptx --model model.xlsx          # plan only
+bash <this-skill-dir>/scripts/tickmark.sh refresh deck.pptx --model model.xlsx --apply  # write <deck>.refreshed.pptx
+```
+
+- It follows `links.json` from an earlier `check` (run `check` against the OLD model
+  first if there isn't one); without it, it matches by label and period.
+- Always show the plan (old -> new, model cell, and anything SKIPPED) and get a
+  yes before `--apply`. Scale/unit mismatches and screenshot numbers are skipped
+  on purpose; say why.
+- Text runs, table cells and native chart data are updated in place; formatting stays.
+- Afterwards, run `check` on the refreshed deck and report the result. A total
+  that no longer adds up usually means the model itself is inconsistent; say so.
 
 ## 5. Turning pictures and pastes into clean tables
 

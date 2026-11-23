@@ -45,6 +45,24 @@ You get back:
 
 Exit code is `1` when anything critical is found, so it can block a send in CI.
 
+## The model changed? Refresh the deck
+
+```
+$ tickmark refresh deck.pptx --model model_v2.xlsx
+  slide  3       4,676.0 -> 4,750.0      Summary!E5     (link)  Revenue | FY2026E
+  slide  3       1,126.9 -> 1,160.3      Summary!E9     (link)  EBITDA | FY2026E
+  slide  5        4676.0 -> 4750.0       Summary!E5     (link)  chart 'Revenue ($ in millions)'
+  slide  6       $10.7bn -> $11.0bn      Valuation!B5   (link)  Implied enterprise value of $10.7bn ...
+  slide  7       4,676.0    SKIPPED: inside a screenshot - run `tickmark rebuild` first
+
+  4 change(s) planned. Re-run with --apply to write deck.refreshed.pptx
+```
+
+It follows the links recorded by an earlier `check` (or matches by label and period
+if there are none), updates text, table cells and native chart data in place, and keeps
+the formatting. It always shows the plan first. It never auto-fixes a scale/units
+mismatch, and it skips numbers inside screenshots.
+
 ## Screenshots and messy pastes → clean, linked tables
 
 ```
@@ -75,7 +93,10 @@ All three write a new file and leave your original alone.
 Then ask *"check my deck against the model"*, or run `/check-deck deck.pptx model.xlsx`.
 Claude runs tickmark, explains each issue in plain English, and asks you about anything ambiguous.
 
-## Use it in Codex (skill)
+The plugin also starts the tickmark **MCP server**, so Claude can call `check_deck`,
+`refresh_deck`, `rebuild_screenshots`, `restyle_tables` and `insert_excel_range` directly.
+
+## Use it in Codex (skill + MCP)
 
 Copy the skill folder into your Codex skills directory:
 
@@ -84,7 +105,16 @@ git clone https://github.com/santharhtut007007-sudo/tickmark
 cp -r tickmark/skills/tickmark ~/.codex/skills/
 ```
 
-The skill's wrapper runs tickmark from PyPI/GitHub via `uvx` if it isn't installed.
+The skill's wrapper runs tickmark from GitHub via `uvx` if it isn't installed. To give Codex
+the MCP tools too, add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.tickmark]
+command = "uvx"
+args = ["--quiet", "--from", "tickmark[mcp,ocr] @ git+https://github.com/santharhtut007007-sudo/tickmark", "tickmark-mcp"]
+```
+
+The same command works in any MCP client (Cursor, Claude Desktop, ...).
 
 ## Use it from the command line
 
@@ -143,7 +173,7 @@ pasted screenshot; all 10 are caught, and the clean deck ties fully with zero fa
 ## Roadmap
 
 - ~~v0.2: OCR for screenshots → rebuild as clean linked tables; restyle messy pastes; insert ranges~~ ✓
-- v0.3: `tickmark refresh` (push model changes into the deck, keep formatting); MCP server
+- ~~v0.3: `tickmark refresh` (push model changes into the deck, keep formatting); MCP server~~ ✓
 - v0.4: auto-check hook when an agent writes a .pptx; optional local-LLM check of sentences vs. numbers
 - Benchmark: planted-error decks + real SEC earnings decks vs. XBRL, with recall/precision per error type
 

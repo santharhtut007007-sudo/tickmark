@@ -1,7 +1,7 @@
 {
   "name": "tickmark",
-  "version": "0.2.0",
-  "description": "Tie every number in a PowerPoint deck back to its Excel model, read Excel screenshots with OCR, and rebuild screenshots / messy pastes as clean native tables linked to the model. Free, offline, no API key.",
+  "version": "0.3.0",
+  "description": "Tie every number in a PowerPoint deck back to its Excel model, refresh the deck when the model changes, and turn Excel screenshots / messy pastes into clean linked tables. CLI, skill and MCP server. Free, offline, no API key.",
   "author": {
     "name": "santharhtut007007-sudo",
     "url": "https://github.com/santharhtut007007-sudo"

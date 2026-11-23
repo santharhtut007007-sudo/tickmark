@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tickmark": {
+      "command": "uvx",
+      "args": ["--quiet", "--from", "tickmark[mcp,ocr] @ file://${CLAUDE_PLUGIN_ROOT}", "tickmark-mcp"]
+    }
+  }
+}
