@@ -1,0 +1,56 @@
+[
+  {
+    "slide": 2,
+    "shown": "$4.2m",
+    "type": "scale",
+    "note": "FY2025 revenue $4.2bn written as $4.2m"
+  },
+  {
+    "slide": 2,
+    "shown": "23.5%",
+    "type": "stale_period",
+    "note": "FY2026E EBITDA margin shows the FY2025 value"
+  },
+  {
+    "slide": 3,
+    "shown": "4,667.0",
+    "type": "transposed",
+    "note": "FY2026E revenue 4,676.0 -> 4,667.0"
+  },
+  {
+    "slide": 3,
+    "shown": "(446.1)",
+    "type": "sign",
+    "note": "FY2024A free cash flow shown negative"
+  },
+  {
+    "slide": 3,
+    "shown": "24.4%",
+    "type": "rounding",
+    "note": "FY2027E EBITDA margin off by 0.1pt"
+  },
+  {
+    "slide": 4,
+    "shown": "1,222.3",
+    "type": "broken_total",
+    "note": "Aerospace FY2025A bumped +50 so the total no longer adds up"
+  },
+  {
+    "slide": 5,
+    "shown": "5,452.2",
+    "type": "chart_data",
+    "note": "FY2027E revenue bar inflated 6%"
+  },
+  {
+    "slide": 6,
+    "shown": "8.5x",
+    "type": "wrong_value",
+    "note": "multiple 9.5x shown as 8.5x"
+  },
+  {
+    "slide": 6,
+    "shown": "$4.3bn",
+    "type": "cross_slide",
+    "note": "FY2025 revenue $4.3bn here vs 4,213.5 elsewhere"
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "name": "tickmark",
+  "description": "tickmark: tie every number in a PowerPoint deck back to its Excel model.",
+  "owner": {
+    "name": "santharhtut007007-sudo",
+    "url": "https://github.com/santharhtut007007-sudo"
+  },
+  "plugins": [
+    {
+      "name": "tickmark",
+      "source": "./",
+      "description": "Tie every number in a PowerPoint deck back to its Excel model. Free, offline, no API key.",
+      "category": "productivity"
+    }
+  ]
+}
