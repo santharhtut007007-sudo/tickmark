@@ -31,6 +31,7 @@ class DeckFact:
     cell: tuple[int, int] | None = None   # (row, col) for tables / (series, point) for charts
     row_label: str = ""                    # table row label / chart series name
     label_after: str = ""                  # words right after the number (weaker evidence)
+    ocr_conf: float | None = None          # set for numbers read from a picture
 
     @property
     def key(self) -> str:
@@ -48,7 +49,9 @@ class Coverage:
     text_shapes: int = 0
     tables: int = 0
     charts: int = 0
-    pictures: list[tuple[int, str]] = field(default_factory=list)      # (slide, shape name)
+    pictures: list[tuple[int, str]] = field(default_factory=list)      # (slide, shape name) not read
+    pictures_ocr: list[tuple[int, str]] = field(default_factory=list)  # read with OCR
+    ocr_note: str = ""
     embedded: list[tuple[int, str]] = field(default_factory=list)
 
     @property
@@ -62,6 +65,7 @@ class Deck:
     facts: list[DeckFact]
     coverage: Coverage
     slide_titles: dict[int, str]
+    grids: dict = field(default_factory=dict)   # (slide, shape_id) -> ocr.Grid
 
 
 def _iter_shapes(shapes):
@@ -202,11 +206,41 @@ def _chart_facts(slide_no, shape, title, title_scale) -> list[DeckFact]:
     return facts
 
 
-def read_deck(path: str, *, include_notes: bool = False) -> Deck:
+def _picture_facts(slide_no, shape, grid, title, title_scale) -> list[DeckFact]:
+    scale = scale_hint(grid.text) or title_scale
+    facts = []
+    for ri, row in enumerate(grid.rows, start=1):
+        for ci, gc in sorted(row.cells.items()):
+            head = grid.header.get(ci, "")
+            num = gc.num
+            hint = f"{row.label} {head}"
+            if num.kind in ("number", "currency") and num.scale is None and "%" in hint:
+                num.kind = "percent"
+            facts.append(DeckFact(
+                slide=slide_no, shape_id=shape.shape_id, shape_name=shape.name, where="picture",
+                num=num, label=f"{title} {head} {row.label}",
+                period=normalize_period(head) or normalize_period(row.label) or normalize_period(title),
+                scale=scale_hint(row.label) or (1.0 if _PER_SHARE.search(row.label) else scale),
+                context=f"[screenshot] {row.label} | {head} | {gc.text}", cell=(ri, ci),
+                row_label=row.label, ocr_conf=gc.conf,
+            ))
+    return facts
+
+
+def read_deck(path: str, *, include_notes: bool = False, ocr: bool = True) -> Deck:
     prs = Presentation(path)
     facts: list[DeckFact] = []
     cov = Coverage()
     titles: dict[int, str] = {}
+    grids: dict = {}
+    ocr_ok = False
+    if ocr:
+        from . import ocr as _ocr
+        ocr_ok = _ocr.backend() is not None
+        if not ocr_ok:
+            cov.ocr_note = 'install an OCR engine to read screenshots: pip install "tickmark[ocr]"'
+    else:
+        cov.ocr_note = "OCR switched off"
     for i, slide in enumerate(prs.slides, start=1):
         title = _slide_title(slide)
         titles[i] = title
@@ -218,7 +252,19 @@ def read_deck(path: str, *, include_notes: bool = False) -> Deck:
         for sh in _iter_shapes(slide.shapes):
             st = sh.shape_type
             if st == MSO_SHAPE_TYPE.PICTURE or (st == MSO_SHAPE_TYPE.PLACEHOLDER and getattr(sh, "image", None) is not None and not sh.has_text_frame):
-                cov.pictures.append((i, sh.name))
+                grid = None
+                if ocr_ok:
+                    from . import ocr as _ocr
+                    try:
+                        grid = _ocr.build_grid(_ocr.ocr_image(sh.image.blob))
+                    except Exception as e:  # unreadable image format etc.
+                        cov.ocr_note = f"OCR failed on slide {i}: {e}"
+                if grid is not None:
+                    cov.pictures_ocr.append((i, sh.name))
+                    grids[(i, sh.shape_id)] = grid
+                    facts += _picture_facts(i, sh, grid, title, title_scale)
+                else:
+                    cov.pictures.append((i, sh.name))
             elif st in (MSO_SHAPE_TYPE.EMBEDDED_OLE_OBJECT, MSO_SHAPE_TYPE.LINKED_OLE_OBJECT):
                 cov.embedded.append((i, sh.name))
             elif getattr(sh, "has_table", False) and sh.has_table:
@@ -238,4 +284,4 @@ def read_deck(path: str, *, include_notes: bool = False) -> Deck:
             ph = slide.notes_slide.notes_placeholder
             if ph is not None and ph.text_frame.text.strip():
                 facts += _text_facts(i, ph, ph.text_frame.text, title, title_scale, where="notes")
-    return Deck(path=path, facts=facts, coverage=cov, slide_titles=titles)
+    return Deck(path=path, facts=facts, coverage=cov, slide_titles=titles, grids=grids)

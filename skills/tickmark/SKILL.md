@@ -1,6 +1,6 @@
 ---
 name: tickmark
-description: Tie out a PowerPoint deck against its Excel model - checks that every number on the slides (text, tables, native charts) matches a model cell, and flags mismatches, stale periods, scale/unit errors, sign flips, rounding, broken totals and the same metric shown differently on different slides. Use whenever the user wants to check, QC, proof, tick-and-tie or "do a final pass" on a deck, pitch book, board pack or client materials against a model or spreadsheet, asks "do the numbers in my deck match the model?", or wants to find which slide numbers went stale after the model changed. Also works on a deck alone (no model) for totals and cross-slide consistency.
+description: Tie out a PowerPoint deck against its Excel model, and turn screenshots / messy pasted tables into clean native tables linked to the model. Checks that every number on the slides (text, tables, native charts) matches a model cell, and flags mismatches, stale periods, scale/unit errors, sign flips, rounding, broken totals and the same metric shown differently on different slides. Use whenever the user wants to check, QC, proof, tick-and-tie or "do a final pass" on a deck, pitch book, board pack or client materials against a model or spreadsheet, asks "do the numbers in my deck match the model?", or wants to find which slide numbers went stale after the model changed. Also use it when the user wants a screenshot of an Excel table turned into a real table, a pasted table cleaned up / restyled to house style, or an Excel range put into a deck. Works on a deck alone (no model) for totals and cross-slide consistency.
 ---
 
 # tickmark: deck-to-model tie-out
@@ -46,9 +46,10 @@ Then, briefly:
 - **Totals / cross-slide** flags (these need no model).
 - **To review** (`unsure`): the value exists but the label or period is ambiguous.
   Show the candidate cells and ask the user which is right.
-- **Coverage**: say how many numbers were read, and name any slides with pictures
-  or embedded objects that could not be read (screenshots of Excel are not read
-  in v0.1). Never imply those were checked.
+- **Coverage**: say how many numbers were read and which screenshots were read
+  with OCR. Name any pictures or embedded objects that could not be read. Never
+  imply those were checked. Screenshot numbers are marked `[screenshot]`; a
+  low-confidence OCR mismatch is "review", not "critical" - say it may be a misread.
 - If there are no criticals, say so explicitly: "Every readable number ties to the model."
 
 Don't list the hundreds of numbers that tie; give the count.
@@ -61,7 +62,28 @@ See `references/statuses.md` for what each status and diagnosis means.
   for an `unsure` item), set `"confirmed": true` on that entry in `links.json`
   (change `"cell"` if they picked a different one). Confirmed links are reused
   automatically on the next run in the same output folder.
-- **Fixing the deck**: tickmark v0.1 only reports. If the user asks you to fix
-  numbers, edit a copy of the deck, never the original, change only the values
-  (keep formatting), then re-run tickmark to prove the fixes tie.
+- **Fixing numbers**: edit a copy of the deck, never the original, change only the
+  values (keep formatting), then re-run `check` to prove the fixes tie.
 - Re-run after any model change to find stale numbers.
+
+## 5. Turning pictures and pastes into clean tables
+
+All of these write a NEW .pptx and print a change log. Show the user the log,
+especially every `corrected` and `CHECK BY HAND` line.
+
+| User wants | Command |
+|---|---|
+| Screenshot of an Excel table -> real table linked to the model | `tickmark.sh rebuild deck.pptx --model model.xlsx [--slides 7]` |
+| Messy pasted tables -> consistent house style (fonts, alignment, 1,234.5, (negatives), totals) | `tickmark.sh restyle deck.pptx [--slides 3]` |
+| An Excel range into the deck as a clean table | `tickmark.sh table model.xlsx "Summary!A4:G15" --deck deck.pptx [--slide 5 \| --title "..."]` |
+| See / customise the house style | `tickmark.sh styles` · `tickmark.sh styles banking > mystyle.json`, edit, then `--style mystyle.json` |
+
+Notes:
+- `rebuild` needs an OCR engine (`pip install "tickmark[ocr]"` on macOS). Values
+  come from the model cells they tie to, so a stale or misread screenshot gets
+  corrected - each correction is listed. Values with no model cell keep the OCR
+  text and are flagged "check by hand".
+- `restyle` never changes a value: decimals are padded to make a row consistent,
+  never cut.
+- `table` cells are linked (confirmed) to their source cells in `<out>.links.json`.
+- After any of these, run `check` on the new file to confirm everything ties.

@@ -7,3 +7,4 @@ dist/
 ~$*.pptx
 ~$*.xlsx
 .DS_Store
+demo-output/

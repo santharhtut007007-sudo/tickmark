@@ -25,9 +25,13 @@ def summary_text(result: Result) -> str:
     cov = result.deck.coverage
     lines = [f"tickmark  {Path(result.deck.path).name}" + (f"  vs  {Path(result.model.path).name}" if result.model else "  (no model: deck-only checks)")]
     lines.append(f"  numbers read: {len(result.deck.facts)}   text boxes {cov.text_shapes} · tables {cov.tables} · charts {cov.charts}")
+    if cov.pictures_ocr:
+        where = ", ".join(f"slide {s}" for s, _ in cov.pictures_ocr)
+        lines.append(f"  screenshots read with OCR: {len(cov.pictures_ocr)} ({where})")
     if cov.unreadable:
         where = ", ".join(f"slide {s}" for s, _ in cov.pictures + cov.embedded)
-        lines.append(f"  not readable yet: {cov.unreadable} picture/embedded object(s) ({where}) - OCR comes in v0.2")
+        note = f" - {cov.ocr_note}" if cov.ocr_note else ""
+        lines.append(f"  not readable: {cov.unreadable} picture/embedded object(s) ({where}){note}")
     if result.model:
         lines.append(f"  ✓ ties {c['ties']}   ✗ mismatch {c['mismatch']}   ? unsure {c['unsure']}   ∅ no source {c['no_source']}")
         if result.model.skipped_formulas:

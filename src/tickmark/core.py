@@ -52,6 +52,8 @@ class Result:
             "coverage": {
                 "numbers_read": len(self.deck.facts),
                 "text_shapes": cov.text_shapes, "tables": cov.tables, "charts": cov.charts,
+                "pictures_read_with_ocr": [{"slide": s, "shape": n} for s, n in cov.pictures_ocr],
+                "ocr_note": cov.ocr_note or None,
                 "unreadable_pictures": [{"slide": s, "shape": n} for s, n in cov.pictures],
                 "unreadable_embedded": [{"slide": s, "shape": n} for s, n in cov.embedded],
                 "model_formula_cells_without_values": self.model.skipped_formulas if self.model else 0,
@@ -70,8 +72,12 @@ class Result:
         }
 
 
-def check(deck_path: str, model_path: str | None = None, links_path: str | None = None) -> Result:
-    deck = read_deck(deck_path)
+OCR_TRUST = 0.9   # below this OCR confidence, a screenshot mismatch is "review", not "critical"
+
+
+def check(deck_path: str, model_path: str | None = None, links_path: str | None = None,
+          *, ocr: bool = True) -> Result:
+    deck = read_deck(deck_path, ocr=ocr)
     model = read_model(model_path) if model_path else None
     raw = json.loads(Path(links_path).read_text()) if links_path and Path(links_path).exists() else {}
     links = {k: v["cell"] for k, v in raw.items() if isinstance(v, dict) and v.get("confirmed") and v.get("cell")}
@@ -86,4 +92,11 @@ def check(deck_path: str, model_path: str | None = None, links_path: str | None 
         settled = {f.fact.key for f in findings if f.check == "tie-out" and f.status in ("ties", "mismatch")}
         consistency = [f for f in consistency if f.fact.key not in settled]
     findings += consistency
+    for f in findings:
+        if f.fact.where == "picture" and f.severity == "critical":
+            if (f.fact.ocr_conf or 0) < OCR_TRUST:
+                f.severity = "review"
+                f.message += " (low-confidence screenshot OCR - check the image)"
+            else:
+                f.message += " (read from screenshot)"
     return Result(deck, model, findings, raw)

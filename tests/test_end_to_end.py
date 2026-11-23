@@ -8,7 +8,10 @@ import pytest
 
 from tickmark import check
 from tickmark.cli import main
+from tickmark.ocr import backend
 from tickmark.report import annotate_deck, write_excel
+
+HAS_OCR = backend() is not None
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,6 +25,7 @@ def samples(tmp_path_factory):
     mod.build_model(out / "model.xlsx")
     mod.build_deck(out / "deck_clean.pptx", errors=False)
     key = mod.build_deck(out / "deck_errors.pptx", errors=True)
+    mod.build_messy_paste(out / "deck_messy_paste.pptx")
     return out, key
 
 
@@ -33,7 +37,10 @@ def test_clean_deck_ties_completely(samples):
     assert c["unsure"] == 0
     assert c["ties"] == len(res.deck.facts) > 50
     assert res.deck.coverage.tables == 2 and res.deck.coverage.charts == 1
-    assert len(res.deck.coverage.pictures) == 1   # the pasted screenshot is reported, not ignored
+    cov = res.deck.coverage
+    # the pasted screenshot is either read with OCR or reported as unreadable - never silently ignored
+    assert len(cov.pictures) + len(cov.pictures_ocr) == 1
+    assert len(cov.pictures_ocr) == (1 if HAS_OCR else 0)
 
 
 def test_every_planted_error_is_caught(samples):
@@ -45,6 +52,8 @@ def test_every_planted_error_is_caught(samples):
         return s.replace(",", "")
 
     for err in key:
+        if err["type"] == "screenshot" and not HAS_OCR:
+            continue
         hit = [f for f in crit if f.fact.slide == err["slide"] and norm(err["shown"]) in norm(f.fact.num.raw)
                or (f.fact.slide == err["slide"] and err["type"] == "broken_total" and f.check == "total")]
         assert hit, f"missed planted error: {err}"
@@ -82,7 +91,7 @@ def test_deck_only_mode_catches_totals_and_cross_slide(samples):
 
 def test_confirmed_links_are_pinned_and_auto_links_are_not(samples, tmp_path):
     out, _ = samples
-    res = check(str(out / "deck_clean.pptx"), str(out / "model.xlsx"))
+    res = check(str(out / "deck_clean.pptx"), str(out / "model.xlsx"), ocr=False)
     links = res.links()
     k = next(k for k, v in links.items() if v["shown"] == "$4.2bn")
     # A bogus *unconfirmed* link must be ignored ...

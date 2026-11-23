@@ -17,8 +17,12 @@ if ! command -v uvx >/dev/null 2>&1; then
   exit 127
 fi
 
+# OCR (screenshots) uses Apple Vision on macOS
+extra=()
+if [ "$(uname)" = "Darwin" ]; then extra=(--with "ocrmac>=1.0"); fi
+
 if [ -f "$root/pyproject.toml" ] && grep -q '^name = "tickmark"' "$root/pyproject.toml"; then
-  exec uvx --quiet --from "$root" tickmark "$@"
+  exec uvx --quiet "${extra[@]}" --from "$root" tickmark "$@"
 fi
 
-exec uvx --quiet --from "git+https://github.com/santharhtut007007-sudo/tickmark" tickmark "$@"
+exec uvx --quiet "${extra[@]}" --from "git+https://github.com/santharhtut007007-sudo/tickmark" tickmark "$@"

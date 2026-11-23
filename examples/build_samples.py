@@ -134,6 +134,36 @@ def pct(x):
     return f"{x * 100:.1f}%"
 
 
+def excel_screenshot(header, rows) -> io.BytesIO:
+    """Draw something that looks like a screenshot of an Excel range (gridlines, header fill)."""
+    from PIL import Image, ImageDraw, ImageFont
+    cw, lw, rh = 150, 200, 44
+    w, h = lw + cw * len(header), rh * (len(rows) + 1)
+    img = Image.new("RGB", (w + 2, h + 2), "white")
+    d = ImageDraw.Draw(img)
+    try:
+        font = ImageFont.truetype("Arial.ttf", 22)
+    except OSError:
+        font = ImageFont.load_default(size=22)
+    d.rectangle([0, 0, w, rh], fill=(221, 235, 247))
+    for j, txt in enumerate(header):
+        x = lw + cw * (j + 1) - 12
+        d.text((x, rh / 2), txt, fill="black", font=font, anchor="rm")
+    for i, (lab, vals) in enumerate(rows, start=1):
+        y = rh * i + rh / 2
+        d.text((10, y), lab, fill="black", font=font, anchor="lm")
+        for j, v in enumerate(vals):
+            d.text((lw + cw * (j + 1) - 12, y), f"{v:,.1f}", fill="black", font=font, anchor="rm")
+    for i in range(len(rows) + 2):
+        d.line([0, rh * i, w, rh * i], fill=(208, 208, 208))
+    for x in [0, lw] + [lw + cw * (j + 1) for j in range(len(header))]:
+        d.line([x, 0, x, h], fill=(208, 208, 208))
+    buf = io.BytesIO()
+    img.save(buf, "PNG")
+    buf.seek(0)
+    return buf
+
+
 def build_deck(path: Path, errors: bool) -> list[dict]:
     """Build the deck. With errors=True, plant mistakes and return the answer key."""
     planted: list[dict] = []
@@ -234,26 +264,38 @@ def build_deck(path: Path, errors: bool) -> list[dict]:
         _textbox(s, [f"FY2025 revenue of $4.3bn"], top=4.2, height=0.8, size=14)
         plant(6, "$4.3bn", "cross_slide", "FY2025 revenue $4.3bn here vs 4,213.5 elsewhere")
 
-    # 7 - a pasted screenshot of an Excel range (not readable in v0.1)
+    # 7 - a pasted screenshot of an Excel range: numbers only readable by OCR
     s = prs.slides.add_slide(title_only)
-    _title(s, "Appendix: model extract")
-    try:
-        from PIL import Image, ImageDraw
-        img = Image.new("RGB", (900, 260), "white")
-        d = ImageDraw.Draw(img)
-        for i, (lab, vals_) in enumerate([("Revenue", REV), ("EBITDA", EBITDA), ("Net income", NI)]):
-            d.text((10, 40 + i * 60), lab, fill="black")
-            for j, v in enumerate(vals_):
-                d.text((180 + j * 115, 40 + i * 60), f1(v), fill="black")
-        buf = io.BytesIO()
-        img.save(buf, "PNG")
-        buf.seek(0)
-        s.shapes.add_picture(buf, Inches(0.5), Inches(1.6), Inches(9))
-    except ImportError:  # pragma: no cover
-        pass
+    _title(s, "Appendix: model extract ($ in millions)")
+    shot_rows = [("Revenue", list(REV)), ("EBITDA", list(EBITDA)), ("Net income", list(NI))]
+    if errors:
+        shot_rows[1][1][2] = round(EBITDA[2] - 30.0, 1)
+        plant(7, f1(shot_rows[1][1][2]), "screenshot", "FY2025A EBITDA in the pasted screenshot is 30 lower")
+    s.shapes.add_picture(excel_screenshot(LBL, shot_rows), Inches(0.5), Inches(1.6), Inches(9))
 
     prs.save(path)
     return planted
+
+
+def build_messy_paste(path: Path) -> None:
+    """A table pasted from Excel the usual way: mixed decimals, minus signs, no thousands separators."""
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = Inches(10), Inches(7.5)
+    s = prs.slides.add_slide(prs.slide_layouts[5])
+    _title(s, "Financial summary ($ in millions)")
+    rows = [
+        ["Revenue", "3412", "3762.5", "4213.5", "4,676.0", "5143.6", "5606.5"],
+        ["EBITDA margin (%)", "22.1%", "22.8%", "23.5%", "24.1%", "24.5%", "24.8%"],
+        ["Free cash flow", "392.1", "446.1", "514.9", "586", "655.3", "723"],
+        ["Net debt / EBITDA (x)", "2.8x", "2.2x", "1.8x", "1.4x", "1x", "0.7x"],
+    ]
+    shape = _table(s, [""] + LBL, rows, height=2.4)
+    for i, row in enumerate(shape.table.rows):  # the inherited mess: random fonts and sizes
+        for c in row.cells:
+            for p in c.text_frame.paragraphs:
+                p.font.size = Pt(9 + (i % 3) * 2)
+                p.font.name = ["Calibri", "Times New Roman", "Arial"][i % 3]
+    prs.save(path)
 
 
 def main() -> None:
@@ -262,6 +304,7 @@ def main() -> None:
     build_deck(OUT / "deck_clean.pptx", errors=False)
     key = build_deck(OUT / "deck_errors.pptx", errors=True)
     (OUT / "planted_errors.json").write_text(json.dumps(key, indent=2))
+    build_messy_paste(OUT / "deck_messy_paste.pptx")
     print(f"wrote {OUT}/ (model.xlsx, deck_clean.pptx, deck_errors.pptx, planted_errors.json: {len(key)} errors)")
 
 

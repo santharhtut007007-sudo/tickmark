@@ -52,5 +52,11 @@
     "shown": "$4.3bn",
     "type": "cross_slide",
     "note": "FY2025 revenue $4.3bn here vs 4,213.5 elsewhere"
+  },
+  {
+    "slide": 7,
+    "shown": "960.2",
+    "type": "screenshot",
+    "note": "FY2025A EBITDA in the pasted screenshot is 30 lower"
   }
 ]
